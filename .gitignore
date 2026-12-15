@@ -6,8 +6,6 @@ target/
 data/models
 data/corpus_school
 data/uploads
+# 本地课程过程材料、汇报文件与 LibreOffice 锁文件（保留在磁盘，不入库）
 local_private/
-# 本地课程过程材料（保留在磁盘，不入库）
-Team-tracker.xlsx
-第一周文档汇报.pptx
-数据清洗汇报.md
+.~lock.*#
