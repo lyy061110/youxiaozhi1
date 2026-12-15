@@ -49,7 +49,7 @@ public class AuthFilter extends OncePerRequestFilter {
     private static final String[] TICKET_VIEWERS = {"ADMIN", "AGENT", "USER", "SUPERVISOR"};
 
     /** 放行（不要求登录）的路径。 */
-    private static final List<String> PUBLIC_PATHS = List.of("/api/auth/login", "/error");
+    private static final List<String> PUBLIC_PATHS = List.of("/api/auth/login", "/api/health", "/error");
 
     /** 方法 + 路径模式 → 允许角色；顺序=契约 24 端点（GET /api/admin/fault-injection 为第 25 条查询口，与 POST 同路径）。 */
     private static final List<Rule> RULES = List.of(
