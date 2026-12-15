@@ -4,7 +4,7 @@
 > 本仓库为**后端 REST 服务**独立开发仓库：Spring Boot 3.5.16 + Java 17 + MariaDB 13
 > （原生 `VECTOR` / `VECTOR INDEX` + `FULLTEXT` 混合检索）+ 本地 ONNX Embedding + DeepSeek。
 
-当前交付状态：**后端 25 条 HTTP REST 端点全部成型，35 个 JUnit 用例全绿，提供可一键执行的 curl 演示脚本**。
+当前交付状态：**后端 25 条 HTTP REST 端点全部成型，43 个 JUnit 用例全绿，提供可一键执行的 curl 演示脚本**。
 数据库完全复用本机已建好的 `knowcache` 库（9 张表、493 篇清洗后文档、3338 个 chunk、5 个角色账号），无需重新导入语料。
 
 ---
@@ -15,7 +15,7 @@
 |---|---|---|
 | 第 1 周 | 需求分析、数据清洗方案、接口契约冻结 | 493 篇脱敏语料三态清洗（active 324 / superseded 47 / duplicate 122）、`docs/api-contract.json` v1.2（25 条端点）、9 表 schema |
 | 第 2 周 | 后端骨架与核心业务实现 | JWT 五角色鉴权、统一响应/错误码/traceId、知识文档上传/解析/分块/向量化/发布下线状态机、会话问答 RAG + 引用校验 + 降级、转人工与坐席接管、工单状态机与留痕、报表、审计、故障注入 |
-| 第 3 周 | 测试、联调与演示脚本 | 35 个 JUnit 用例（认证越权、发布状态机、问答降级、旧规定不召回、工单流转、全端点覆盖、ONNX 向量）、curl 全链路演示脚本、本 README |
+| 第 3 周 | 测试、联调与演示脚本 | 43 个 JUnit 用例（认证越权、登录失败限流、发布状态机、问答降级、旧规定不召回、工单流转、全端点覆盖、ONNX 向量）、curl 全链路演示脚本、本 README |
 
 > 更细的变更原因与讨论上下文记录在本地 git commit message 中。
 
@@ -115,7 +115,7 @@ curl -i http://127.0.0.1:8090/api/auth/me
 mvn test
 ```
 
-预期：**35 tests, 0 failures, 0 errors, 0 skipped**（凭据自动读取 `.env`，连接真实 `knowcache` 库并事务回滚）。
+预期：**43 tests, 0 failures, 0 errors, 0 skipped**（凭据自动读取 `.env`，连接真实 `knowcache` 库并事务回滚）。
 
 ### 4. 一键 curl 演示
 
@@ -140,11 +140,11 @@ REAL_LLM=1 ./scripts/demo-curl.sh
 ## 五、HTTP REST 接口清单（25 条）
 
 统一响应：成功 `{"code":0,"message":"ok","data":...,"traceId":"..."}`；失败 `data=null` 且 code 对应 HTTP 状态。
-错误码：`40000` 参数/400、`40100` 未登录/401、`40300` 越权/403、`40400` 不存在/404、`40900` 状态机冲突/409、`41300` 文件不合规/413、`50310/50330` 依赖不可用/503。响应头 `X-Trace-Id` 与响应体 `traceId` 一致。
+错误码：`40000` 参数/400、`40100` 未登录/401、`40300` 越权/403、`40400` 不存在/404、`40900` 状态机冲突/409、`41300` 文件不合规/413、`42900` 登录失败次数过多/429、`50310/50330` 依赖不可用/503。响应头 `X-Trace-Id` 与响应体 `traceId` 一致。
 
 | 方法 | 路径 | 允许角色 | 说明 |
 |---|---|---|---|
-| POST | `/api/auth/login` | 公开 | BCrypt 校验，签发 JWT(2h)，写审计 LOGIN |
+| POST | `/api/auth/login` | 公开 | BCrypt 校验，签发 JWT(2h)，写审计 LOGIN；同一用户名连续失败 5 次锁定 15 分钟，期间 42900（`LOGIN_MAX_FAILURES` / `LOGIN_WINDOW_SECONDS` 可调） |
 | GET | `/api/auth/me` | 全部登录角色 | 当前用户信息 |
 | POST | `/api/knowledge/documents` | KB_EDITOR | multipart 上传 `.txt/.md/.pdf`（≤20MB），默认 OFFLINE，失败落 parse_error 仍 200 |
 | GET | `/api/knowledge/documents` | 全部登录角色 | 分页 `page,size,status,keyword,sort` |
@@ -174,7 +174,7 @@ REAL_LLM=1 ./scripts/demo-curl.sh
 
 ---
 
-## 六、JUnit 测试矩阵（35 个用例）
+## 六、JUnit 测试矩阵（43 个用例）
 
 | 测试类 | 用例数 | 覆盖点 |
 |---|---:|---|
@@ -186,6 +186,8 @@ REAL_LLM=1 ./scripts/demo-curl.sh
 | `api/SchemaIdempotencyTest` | 2 | 9 表齐全且建表幂等、seed 重放不产生重复账号 |
 | `api/ApiEndpointCoverageTest` | 7 | 文档列表/详情/上传/重解析、会话全生命周期（提问/反馈/handoff/takeover/代回/归属越权）、工单校验/筛选/驳回/留痕、报表口径与角色、管理员端点、登录边界 |
 | `rag/OnnxEmbeddingClientTest` | 2 | 真实模型 1024 维、相关文本相似度显著高于无关文本 |
+| `security/LoginAttemptLimiterTest` | 7 | 登录失败阈值锁定、锁定期后解锁、失败窗口过期、成功后清零、不同用户隔离、非法配置 |
+| `api/LoginRateLimitTest` | 1 | 连续 5 次错误登录后第 6 次返回 HTTP 429 + code 42900 |
 
 ---
 

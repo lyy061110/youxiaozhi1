@@ -5,6 +5,7 @@ import com.youxiaozhi.common.AuditLogService;
 import com.youxiaozhi.common.AuthContext;
 import com.youxiaozhi.common.BizException;
 import com.youxiaozhi.security.JwtService;
+import com.youxiaozhi.security.LoginAttemptLimiter;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -16,13 +17,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
  * 认证端点（契约 F01/F13）：
  * <ul>
  *   <li>POST /api/auth/login —— 公开；BCrypt 校验；成功签发 JWT 并写 operation_log(action=LOGIN)；
- *       失败一律 40100（不区分用户不存在/密码错）</li>
+ *       失败一律 40100（不区分用户不存在/密码错）；同一用户名连续失败达到阈值后锁定一段时间，
+ *       锁定期内返回 42900（契约错误码「限流」）</li>
  *   <li>GET /api/auth/me —— 登录即可（5 角色）</li>
  * </ul>
  */
@@ -36,11 +39,14 @@ public class AuthController {
     private final JdbcTemplate jdbc;
     private final JwtService jwtService;
     private final AuditLogService auditLog;
+    private final LoginAttemptLimiter loginLimiter;
 
-    public AuthController(JdbcTemplate jdbc, JwtService jwtService, AuditLogService auditLog) {
+    public AuthController(JdbcTemplate jdbc, JwtService jwtService, AuditLogService auditLog,
+                          LoginAttemptLimiter loginLimiter) {
         this.jdbc = jdbc;
         this.jwtService = jwtService;
         this.auditLog = auditLog;
+        this.loginLimiter = loginLimiter;
     }
 
     public record LoginRequest(@NotBlank String username, @NotBlank String password) {
@@ -54,6 +60,11 @@ public class AuthController {
 
     @PostMapping("/login")
     public ApiResponse<LoginData> login(@Validated @RequestBody LoginRequest request) {
+        String limiterKey = request.username().trim().toLowerCase(Locale.ROOT);
+        if (loginLimiter.isBlocked(limiterKey)) {
+            throw new BizException(42900, "登录失败次数过多，请稍后再试");
+        }
+
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "SELECT id, username, password, nickname, role, enabled FROM sys_user WHERE username = ?",
                 request.username().trim());
@@ -62,8 +73,10 @@ public class AuthController {
                 && Integer.valueOf(1).equals(asInt(row.get("enabled")))
                 && ENCODER.matches(request.password(), (String) row.get("password"));
         if (!ok) {
+            loginLimiter.recordFailure(limiterKey);
             throw new BizException(40100, "用户名或密码错误");
         }
+        loginLimiter.reset(limiterKey);
 
         long id = ((Number) row.get("id")).longValue();
         String username = (String) row.get("username");

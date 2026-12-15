@@ -23,6 +23,9 @@ youxiaozhi:
     jwt-secret: ${JWT_SECRET:dev-only-knowcache-demo-secret-change-in-prod}
     # F01：token 过期 2 小时
     ttl-seconds: 7200
+    # 登录失败限流：同一用户名在失败窗口内连续失败达到阈值后锁定，锁定期内登录返回 42900
+    login-max-failures: ${LOGIN_MAX_FAILURES:5}
+    login-window-seconds: ${LOGIN_WINDOW_SECONDS:900}
   embedding:
     model-dir: ${EMBEDDING_MODEL_DIR:data/models/qwen3-embedding-0.6b}
     threads: ${EMBEDDING_THREADS:8}
