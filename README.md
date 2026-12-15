@@ -101,7 +101,14 @@ java -jar target/youxiaozhi-0.1.0-SNAPSHOT.jar
 # 或开发模式：mvn spring-boot:run
 ```
 
-健康检查（未登录应返回 HTTP 401 + code 40100）：
+健康检查（公开，无需登录，进程存活探针；不访问数据库与模型）：
+
+```bash
+curl -i http://127.0.0.1:8090/api/health
+# 返回 HTTP 200：{"code":0,"message":"ok","data":{"status":"UP"},"traceId":"..."}
+```
+
+登录态自检（未登录应返回 HTTP 401 + code 40100）：
 
 ```bash
 curl -i http://127.0.0.1:8090/api/auth/me
