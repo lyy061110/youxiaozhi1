@@ -43,6 +43,9 @@ public class DocumentService {
     private static final String STATUS_PUBLISHED = "PUBLISHED";
     private static final String STATUS_OFFLINE = "OFFLINE";
 
+    /** LIKE 关键字检索的转义字符（! → !!，% → !%，_ → !_），避免用户输入被当成通配符。 */
+    private static final char LIKE_ESCAPE = '!';
+
     private static final String LIST_COUNT_SQL =
             "SELECT COUNT(*) FROM knowledge_document";
     private static final String LIST_SQL = """
@@ -118,8 +121,8 @@ public class DocumentService {
         }
         if (keyword != null && !keyword.isBlank()) {
             where.append(where.length() == 0 ? " WHERE " : " AND ");
-            where.append("title LIKE ?");
-            args.add("%" + keyword.trim() + "%");
+            where.append("title LIKE ? ESCAPE '" + LIKE_ESCAPE + "'");
+            args.add("%" + escapeLike(keyword.trim()) + "%");
         }
         String orderBy = switch (sort == null || sort.isBlank() ? "updatedAtDesc" : sort.trim()) {
             case "updatedAtDesc" -> " ORDER BY updated_at DESC, id DESC";
@@ -303,6 +306,17 @@ public class DocumentService {
 
     private void clearParseError(long id) {
         jdbc.update("UPDATE knowledge_document SET parse_error = NULL WHERE id = ?", id);
+    }
+
+    /**
+     * 转义 LIKE 通配符，配合 {@code ESCAPE '!'} 把用户输入按字面量匹配。
+     * 否则搜「%」会匹配全部标题、搜「_」会匹配任意单字符。
+     */
+    static String escapeLike(String keyword) {
+        return keyword
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
     }
 
     private static DocumentListItem mapListItem(ResultSet rs, int rowNum) throws SQLException {
