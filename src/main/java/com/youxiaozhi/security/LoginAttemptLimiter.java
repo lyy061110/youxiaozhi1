@@ -1,5 +1,6 @@
 package com.youxiaozhi.security;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -28,6 +29,7 @@ public class LoginAttemptLimiter {
     private final Clock clock;
     private final ConcurrentMap<String, Attempt> attempts = new ConcurrentHashMap<>();
 
+    @Autowired
     public LoginAttemptLimiter(
             @Value("${youxiaozhi.security.login-max-failures:5}") int maxFailures,
             @Value("${youxiaozhi.security.login-window-seconds:900}") long windowSeconds) {
