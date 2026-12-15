@@ -26,6 +26,9 @@ youxiaozhi:
     # 登录失败限流：同一用户名在失败窗口内连续失败达到阈值后锁定，锁定期内登录返回 42900
     login-max-failures: ${LOGIN_MAX_FAILURES:5}
     login-window-seconds: ${LOGIN_WINDOW_SECONDS:900}
+  # 跨域访问 /api/** 的来源白名单（逗号分隔，支持 http://localhost:* 这类模式）；留空 = 不开启 CORS
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
   embedding:
     model-dir: ${EMBEDDING_MODEL_DIR:data/models/qwen3-embedding-0.6b}
     threads: ${EMBEDDING_THREADS:8}

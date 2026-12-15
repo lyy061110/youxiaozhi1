@@ -53,12 +53,28 @@ public class GlobalExceptionHandler {
         return error(40000, message);
     }
 
-    /** 请求体不可读 / 类型不匹配 / 方法不支持 → 40000。 */
-    @ExceptionHandler({HttpMessageNotReadableException.class,
-            MethodArgumentTypeMismatchException.class,
-            HttpRequestMethodNotSupportedException.class})
-    public ResponseEntity<ApiResponse<Void>> handleBadRequest(Exception ex) {
-        return error(40000, "参数校验失败：" + ex.getMessage());
+    /** 请求体不可读 → 40000。异常细节（可能含 Jackson 类名/字段结构）只写服务端日志，不回显客户端。 */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnreadableBody(HttpMessageNotReadableException ex,
+                                                                  HttpServletRequest request) {
+        log.warn("请求体无法解析 {} {}: {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
+        return error(40000, "请求体格式错误");
+    }
+
+    /** 路径/查询参数类型不匹配 → 40000（只回显参数名，不回显解析器内部信息）。 */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException ex,
+                                                                HttpServletRequest request) {
+        log.warn("参数类型不匹配 {} {}: {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
+        return error(40000, "参数格式错误：" + ex.getName());
+    }
+
+    /** 请求方法不支持 → 40000（统一文案，不回显异常信息）。 */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex,
+                                                                      HttpServletRequest request) {
+        log.warn("请求方法不支持 {} {}: {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
+        return error(40000, "请求方法不支持");
     }
 
     /** 上传超限（20MB）→ 41300。 */

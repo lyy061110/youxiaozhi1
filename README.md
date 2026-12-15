@@ -101,13 +101,22 @@ java -jar target/youxiaozhi-0.1.0-SNAPSHOT.jar
 # 或开发模式：mvn spring-boot:run
 ```
 
-健康检查（未登录应返回 HTTP 401 + code 40100）：
+健康检查（公开，无需登录，进程存活探针；不访问数据库与模型）：
+
+```bash
+curl -i http://127.0.0.1:8090/api/health
+# 返回 HTTP 200：{"code":0,"message":"ok","data":{"status":"UP"},"traceId":"..."}
+```
+
+登录态自检（未登录应返回 HTTP 401 + code 40100）：
 
 ```bash
 curl -i http://127.0.0.1:8090/api/auth/me
 ```
 
 > Embedding 模型懒加载：首次问答约 1~2 秒加载完成，不阻塞启动。
+>
+> 前端若不经 dev 代理、直接从其他端口访问后端，可设置 `CORS_ALLOWED_ORIGINS`（逗号分隔，支持 `http://localhost:*` 这类模式，如 `http://localhost:5173`）；默认留空 = 不开放跨域，行为与之前一致。
 
 ### 3. 运行 JUnit 测试
 
