@@ -197,6 +197,14 @@ public final class MarkdownChunker {
             }
             if (cut < 0) {
                 cut = end;
+                // 硬切时若切点落在代理对（emoji 等占 2 个 char）中间，则前退一位；极端情况下退回 end 防止死循环
+                if (cut > start && Character.isHighSurrogate(paragraph.charAt(cut - 1))
+                        && Character.isLowSurrogate(paragraph.charAt(cut))) {
+                    cut--;
+                }
+                if (cut <= start) {
+                    cut = end;
+                }
             }
             pieces.add(paragraph.substring(start, cut));
             start = cut;
@@ -209,11 +217,20 @@ public final class MarkdownChunker {
                 || c == '!' || c == '?' || c == ';' || c == '\n';
     }
 
+    /** 截断到至多 max 个 char；若切点落在代理对（emoji / 增补平面字符）中间，往前退一个 char。 */
     private static String cut(String value, int max) {
-        if (value == null || value.length() <= max) {
+        if (value == null) {
+            return null;
+        }
+        int end = Math.max(0, max);
+        if (value.length() <= end) {
             return value;
         }
-        return value.substring(0, max);
+        if (end > 0 && Character.isHighSurrogate(value.charAt(end - 1))
+                && Character.isLowSurrogate(value.charAt(end))) {
+            end--;
+        }
+        return value.substring(0, end);
     }
 
     private static String unquote(String value) {
