@@ -179,7 +179,7 @@ public class ChatSessionService {
             }
         }
         int p = Math.max(1, page);
-        int sz = Math.min(100, Math.max(1, size));
+        int sz = normalizePageSize(size);
 
         StringBuilder where = new StringBuilder(" WHERE 1=1");
         List<Object> params = new ArrayList<>();
@@ -212,7 +212,7 @@ public class ChatSessionService {
         checkViewable(s, me);
 
         int p = Math.max(1, page);
-        int sz = Math.min(100, Math.max(1, size));
+        int sz = normalizePageSize(size);
         Long total = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM chat_message WHERE session_id = ?", Long.class, sessionId);
         List<MessageView> list = jdbc.query(
@@ -331,6 +331,15 @@ public class ChatSessionService {
     }
 
     // ---------------------------------------------------------------- 工具
+
+    /**
+     * 分页 size 归一化：{@code <= 0} 取默认 20，上限 100。
+     * 与文档列表 / 工单 / 审计日志 / 用户列表等其它分页接口保持一致
+     * （此前会话列表与消息分页把 size<=0 归一成 1，与契约默认 size=20 不符）。
+     */
+    static int normalizePageSize(int size) {
+        return size <= 0 ? 20 : Math.min(size, 100);
+    }
 
     static String displayName(AuthContext.User user) {
         if (user.nickname() != null && !user.nickname().isBlank()) {
