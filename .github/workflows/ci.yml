@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (JDK 17)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      # 编译主代码 + 测试代码并打包；完整 mvn test 依赖本机 MariaDB 13（VECTOR/FULLTEXT）
+      # 与本地 ONNX 模型，不在本 CI 中执行。
+      - name: Build (skip tests)
+        run: mvn -B -DskipTests package
