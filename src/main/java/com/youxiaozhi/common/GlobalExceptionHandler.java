@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -78,6 +79,14 @@ public class GlobalExceptionHandler {
                                                                       HttpServletRequest request) {
         log.warn("请求方法不支持 {} {}: {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
         return error(40000, "请求方法不支持");
+    }
+
+    /** 不支持的 Content-Type（如 JSON 接口传 text/plain）→ 40000；此前会落进 50000 兜底。 */
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnsupportedMediaType(HttpMediaTypeNotSupportedException ex,
+                                                                        HttpServletRequest request) {
+        log.warn("不支持的 Content-Type {} {}: {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
+        return error(40000, "不支持的 Content-Type");
     }
 
     /** 上传超限（20MB）→ 41300。 */
