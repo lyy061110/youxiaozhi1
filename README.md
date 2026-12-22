@@ -1,21 +1,22 @@
-# 优小智 · 校园智能客服与知识库系统（后端）
+# 优小智 · 校园智能客服与知识库系统
 
 > 课程项目「基于大语言模型的智能客服与知识库系统」
-> 本仓库为**后端 REST 服务**独立开发仓库：Spring Boot 3.5.16 + Java 17 + MariaDB 13
-> （原生 `VECTOR` / `VECTOR INDEX` + `FULLTEXT` 混合检索）+ 本地 ONNX Embedding + DeepSeek。
+> 全栈仓库：**后端** Spring Boot 3.5.16 + Java 17 + MariaDB 13（原生 `VECTOR` / `VECTOR INDEX` + `FULLTEXT` 混合检索）+ 本地 ONNX Embedding + DeepSeek；
+> **前端** `frontend/` 为 Vue 3 + TypeScript + Vite + Element Plus（6 页面、五角色路由守卫）。
 
-当前交付状态：**后端 25 条 HTTP REST 端点全部成型，43 个 JUnit 用例全绿，提供可一键执行的 curl 演示脚本**。
+当前交付状态：**后端 25 条 HTTP REST 端点全部成型，前端 6 个页面可真实联调，55 个 JUnit 用例全绿；提供 curl 演示脚本与 147 条断言的全系统端到端测试脚本**。
 数据库完全复用本机已建好的 `knowcache` 库（9 张表、493 篇清洗后文档、3338 个 chunk、5 个角色账号），无需重新导入语料。
 
 ---
 
-## 一、三周开发进度
+## 一、开发进度
 
 | 周次 | 主要工作 | 产出 |
 |---|---|---|
 | 第 1 周 | 需求分析、数据清洗方案、接口契约冻结 | 493 篇脱敏语料三态清洗（active 324 / superseded 47 / duplicate 122）、`docs/api-contract.json` v1.2（25 条端点）、9 表 schema |
 | 第 2 周 | 后端骨架与核心业务实现 | JWT 五角色鉴权、统一响应/错误码/traceId、知识文档上传/解析/分块/向量化/发布下线状态机、会话问答 RAG + 引用校验 + 降级、转人工与坐席接管、工单状态机与留痕、报表、审计、故障注入 |
 | 第 3 周 | 测试、联调与演示脚本 | 43 个 JUnit 用例（认证越权、登录失败限流、发布状态机、问答降级、旧规定不召回、工单流转、全端点覆盖、ONNX 向量）、curl 全链路演示脚本、本 README |
+| 第 4 周（最终交付） | 前端落地、系统测试与总汇报 | Vue3+TS 前端 6 页面（契约对齐、mock 冒烟）、JUnit 扩充至 14 类 55 用例、`scripts/system-test.sh`（147 断言全通过）、`docs/系统测试报告.md`、最终整体 PPT |
 
 > 更细的变更原因与讨论上下文记录在本地 git commit message 中。
 
@@ -24,7 +25,7 @@
 ## 二、技术架构
 
 ```
-curl / 前端
+Vue3 前端（:5173 / preview :4173，/api 代理） / curl
    │ HTTP :8090
    ▼
 Spring Boot 3.5.16
@@ -50,7 +51,13 @@ youxiaozhi1/
 ├── pom.xml
 ├── .env.example                 # 模板；真实 .env 本地保存且被 git 忽略
 ├── docs/api-contract.json       # 接口契约 v1.2（25 条端点、错误码、角色矩阵、schema 要求）
+├── docs/系统测试报告.md          # 全系统测试实测结果与复现说明
 ├── scripts/demo-curl.sh         # curl 全链路演示脚本
+├── scripts/system-test.sh       # 系统级端到端测试脚本（后端 + 前端 + 契约）
+├── frontend/                    # Vue3 + TS + Vite + Element Plus 前端
+│   ├── src/api/                 # 请求层、类型、mock
+│   ├── src/views/               # Login / Chat / Docs / Tickets / Dashboard / Admin
+│   └── src/router/ store/ layout/
 ├── src/main/java/com/youxiaozhi/
 │   ├── YouXiaoZhiApplication.java
 │   ├── common/ config/ security/ controller/ service/ parser/ rag/ llm/ cli/
@@ -58,8 +65,8 @@ youxiaozhi1/
 │   ├── application.yml          # 端口 8090、数据源、RAG/LLM 参数
 │   └── schema.sql               # 9 表 + 幂等升级 + 5 角色 seed 账号
 └── src/test/java/com/youxiaozhi/
-    ├── api/                     7 个接口测试类（33 个用例）
-    └── rag/OnnxEmbeddingClientTest.java（2 个用例）
+    ├── api/ common/ security/ service/   # 接口、异常、CORS、限流、文档服务测试
+    └── rag/OnnxEmbeddingClientTest.java
 ```
 
 ---
@@ -118,15 +125,28 @@ curl -i http://127.0.0.1:8090/api/auth/me
 >
 > 前端若不经 dev 代理、直接从其他端口访问后端，可设置 `CORS_ALLOWED_ORIGINS`（逗号分隔，支持 `http://localhost:*` 这类模式，如 `http://localhost:5173`）；默认留空 = 不开放跨域，行为与之前一致。
 
-### 3. 运行 JUnit 测试
+### 3. 启动前端（Vue3 + TS + Element Plus）
+
+```bash
+cd frontend
+npm install          # 依赖安装（.npmrc 已配置镜像源）
+npm run dev          # http://localhost:5173，代理 /api → 127.0.0.1:8090
+# 或生产构建预览：
+npm run build
+npm run preview      # http://localhost:4173，同样代理 /api → 127.0.0.1:8090
+```
+
+前端 6 个页面：登录、智能问答、文档管理、工单台、数据看板、管理页；演示账号密码统一 `demo1234`，详见 `frontend/README.md`。
+
+### 4. 运行 JUnit 测试
 
 ```bash
 mvn test
 ```
 
-预期：**43 tests, 0 failures, 0 errors, 0 skipped**（凭据自动读取 `.env`，连接真实 `knowcache` 库并事务回滚）。
+预期：**55 tests, 0 failures, 0 errors, 0 skipped**（凭据自动读取 `.env`，连接真实 `knowcache` 库并事务回滚）。
 
-### 4. 一键 curl 演示
+### 5. 一键 curl 演示
 
 后端启动后，在仓库根目录执行：
 
@@ -143,6 +163,17 @@ mvn test
 ```bash
 REAL_LLM=1 ./scripts/demo-curl.sh
 ```
+
+### 6. 全系统端到端测试
+
+后端启动后执行（覆盖 25 端点半链路 + 前端构建/冒烟/静态预览，共 147 条断言，约 15 秒）：
+
+```bash
+./scripts/system-test.sh
+# 仅后端排障：SKIP_FRONTEND=1 ./scripts/system-test.sh
+```
+
+实测结果详见 `docs/系统测试报告.md`。
 
 ---
 
@@ -183,7 +214,7 @@ REAL_LLM=1 ./scripts/demo-curl.sh
 
 ---
 
-## 六、JUnit 测试矩阵（43 个用例）
+## 六、测试矩阵（14 个测试类 / 55 个 JUnit 用例 + 系统测试）
 
 | 测试类 | 用例数 | 覆盖点 |
 |---|---:|---|
@@ -194,9 +225,15 @@ REAL_LLM=1 ./scripts/demo-curl.sh
 | `api/SupersededRecallTest` | 2 | manifest 中 superseded 文档 SQL 非 PUBLISHED 且检索 top5 全为 PUBLISHED；active 对照组可召回 |
 | `api/SchemaIdempotencyTest` | 2 | 9 表齐全且建表幂等、seed 重放不产生重复账号 |
 | `api/ApiEndpointCoverageTest` | 7 | 文档列表/详情/上传/重解析、会话全生命周期（提问/反馈/handoff/takeover/代回/归属越权）、工单校验/筛选/驳回/留痕、报表口径与角色、管理员端点、登录边界 |
-| `rag/OnnxEmbeddingClientTest` | 2 | 真实模型 1024 维、相关文本相似度显著高于无关文本 |
-| `security/LoginAttemptLimiterTest` | 7 | 登录失败阈值锁定、锁定期后解锁、失败窗口过期、成功后清零、不同用户隔离、非法配置 |
+| `api/HealthControllerTest` | 2 | 公开健康检查端点 200 / code=0 / status=UP、无需登录 |
 | `api/LoginRateLimitTest` | 1 | 连续 5 次错误登录后第 6 次返回 HTTP 429 + code 42900 |
+| `common/GlobalExceptionHandlerTest` | 3 | 参数类型错误 40000、方法不支持 40000、非法 JSON 40000 且不回显内部细节 |
+| `rag/OnnxEmbeddingClientTest` | 2 | 真实模型 1024 维、相关文本相似度显著高于无关文本 |
+| `security/CorsConfigTest` | 5 | 可配置 CORS 白名单、通配 localhost、默认关闭、预检与非白名单来源 |
+| `security/LoginAttemptLimiterTest` | 7 | 登录失败阈值锁定、锁定期后解锁、失败窗口过期、成功后清零、不同用户隔离、非法配置 |
+| `service/DocumentServiceTest` | 2 | 文档查询/状态相关服务层规则 |
+
+系统级端到端测试见 `scripts/system-test.sh` 与 `docs/系统测试报告.md`（实测 147 条断言全通过，含前端构建、mock 冒烟与 Chromium 登录页渲染）。
 
 ---
 
@@ -236,4 +273,5 @@ curl -sS -X POST $BASE/api/admin/fault-injection \
 - 上传类型仅支持 `.txt / .md / .pdf`（DOCX 明确拒绝，返回 41300）；上传文件 ≤ 20MB。
 - 仅 `PUBLISHED` 文档的 chunk（`published=1`）参与向量/关键词检索；下线只置 `published=0`，保留向量。
 - 故障注入状态存内存，重启即关闭；报表所有数字来自真实 `chat_message` / `model_call_log`，不手填。
-- 本仓库只负责后端；前端页面不在本次范围内。
+- 前端位于 `frontend/`（Vue3 + TS + Element Plus，6 页），默认走真实后端（`USE_MOCK=false`），mock 模式仅用于无后端演示。
+- 系统测试脚本每次运行会新增带唯一 `RUN_ID` 的测试文档/会话/工单与审计日志，不删除历史数据；长期反复执行需按报告说明清理 `系统测试%` 数据。
