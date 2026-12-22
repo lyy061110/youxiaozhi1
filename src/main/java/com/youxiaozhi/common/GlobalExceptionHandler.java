@@ -1,15 +1,18 @@
 package com.youxiaozhi.common;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -97,6 +100,25 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
     public ResponseEntity<ApiResponse<Void>> handleNoHandler(Exception ex, HttpServletRequest request) {
         return error(40400, "接口不存在: " + request.getMethod() + " " + request.getRequestURI());
+    }
+
+    /**
+     * 缺少必填查询参数（如 GET /api/knowledge/documents?page= 缺类型参数）或 multipart part
+     * （如上传接口没带 file 字段）→ 40000；此前会落进 50000 兜底。
+     */
+    @ExceptionHandler({MissingServletRequestParameterException.class,
+            MissingServletRequestPartException.class})
+    public ResponseEntity<ApiResponse<Void>> handleMissingParameter(Exception ex, HttpServletRequest request) {
+        log.warn("缺少必填参数 {} {}: {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
+        return error(40000, "缺少必填参数");
+    }
+
+    /** 方法参数约束校验失败（@Validated + 参数上的约束注解）→ 40000；此前会落进 50000 兜底。 */
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ApiResponse<Void>> handleConstraintViolation(ConstraintViolationException ex,
+                                                                       HttpServletRequest request) {
+        log.warn("参数校验失败 {} {}: {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
+        return error(40000, "参数校验失败");
     }
 
     @ExceptionHandler(Exception.class)
