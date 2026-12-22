@@ -67,10 +67,12 @@ public class TicketService {
 
     private final JdbcTemplate jdbc;
     private final AuditLogService auditLog;
+    private final ChatSessionService sessions;
 
-    public TicketService(JdbcTemplate jdbc, AuditLogService auditLog) {
+    public TicketService(JdbcTemplate jdbc, AuditLogService auditLog, ChatSessionService sessions) {
         this.jdbc = jdbc;
         this.auditLog = auditLog;
+        this.sessions = sessions;
     }
 
     // ------------------------------------------------------------------
@@ -113,6 +115,10 @@ public class TicketService {
         String normalizedPriority = priority == null || priority.isBlank() ? "MEDIUM" : priority.trim().toUpperCase(Locale.ROOT);
         if (!PRIORITIES.contains(normalizedPriority)) {
             throw new BizException(40000, "priority 仅支持 LOW/MEDIUM/HIGH/URGENT: " + priority);
+        }
+        if (sessionId != null) {
+            // 关联会话必须存在且属于当前用户（不存在 → 40400；非本人 → 40300）
+            sessions.requireOwned(sessionId, me.id());
         }
 
         KeyHolder keyHolder = new GeneratedKeyHolder();
