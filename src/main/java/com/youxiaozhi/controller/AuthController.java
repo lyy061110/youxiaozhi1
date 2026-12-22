@@ -36,6 +36,13 @@ public class AuthController {
 
     private static final BCryptPasswordEncoder ENCODER = new BCryptPasswordEncoder();
 
+    /**
+     * 未知用户名 / 密码哈希缺失时用于占位的一次性 BCrypt 哈希：
+     * 保证「用户不存在」与「密码错误」两条路径都执行一次同等开销的 BCrypt 匹配，
+     * 避免通过响应时间差异枚举用户名。
+     */
+    private static final String DUMMY_HASH = ENCODER.encode("youxiaozhi-dummy-password");
+
     private final JdbcTemplate jdbc;
     private final JwtService jwtService;
     private final AuditLogService auditLog;
@@ -69,9 +76,13 @@ public class AuthController {
                 "SELECT id, username, password, nickname, role, enabled FROM sys_user WHERE username = ?",
                 request.username().trim());
         Map<String, Object> row = rows.isEmpty() ? null : rows.get(0);
+        String storedHash = row == null ? null : (String) row.get("password");
+        // 未知用户名 / 哈希缺失时也执行一次 BCrypt 匹配，使「用户不存在」与「密码错误」耗时相近
+        boolean passwordMatches = ENCODER.matches(request.password(),
+                storedHash == null || storedHash.isBlank() ? DUMMY_HASH : storedHash);
         boolean ok = row != null
                 && Integer.valueOf(1).equals(asInt(row.get("enabled")))
-                && ENCODER.matches(request.password(), (String) row.get("password"));
+                && passwordMatches;
         if (!ok) {
             loginLimiter.recordFailure(limiterKey);
             throw new BizException(40100, "用户名或密码错误");
