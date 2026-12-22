@@ -156,14 +156,14 @@ public final class TextChunker {
         List<ChunkPiece> pieces = new ArrayList<>();
         String headingPath = section.headingPath;
         if (headingPath.length() > MAX_HEADING_CHARS) {
-            headingPath = headingPath.substring(0, MAX_HEADING_CHARS);
+            headingPath = cut(headingPath, MAX_HEADING_CHARS);
         }
         String prefix = headingPath.isEmpty() ? "" : headingPath + "\n";
         int budget = MAX_CHUNK_CHARS - prefix.length();
         if (budget < MIN_BODY_BUDGET && !headingPath.isEmpty()) {
             // 标题路径太长：截断标题，给正文留出预算
             int keep = Math.max(0, MAX_CHUNK_CHARS - MIN_BODY_BUDGET - 1);
-            headingPath = headingPath.substring(0, Math.min(headingPath.length(), keep));
+            headingPath = cut(headingPath, keep);
             prefix = headingPath.isEmpty() ? "" : headingPath + "\n";
             budget = MAX_CHUNK_CHARS - prefix.length();
         }
@@ -185,6 +185,17 @@ public final class TextChunker {
                     continue;
                 }
                 int take = Math.min(paragraph.length() - pos, room - separator);
+                if (take <= 0) {
+                    pieces.add(new ChunkPiece(prefix, body.toString()));
+                    body.setLength(0);
+                    continue;
+                }
+                // 硬切时若切点落在代理对中间，少取一个 char；本次放不下就先把当前块落盘
+                if (take > 0 && pos + take < paragraph.length()
+                        && Character.isHighSurrogate(paragraph.charAt(pos + take - 1))
+                        && Character.isLowSurrogate(paragraph.charAt(pos + take))) {
+                    take--;
+                }
                 if (take <= 0) {
                     pieces.add(new ChunkPiece(prefix, body.toString()));
                     body.setLength(0);
@@ -228,10 +239,22 @@ public final class TextChunker {
         return sb.toString();
     }
 
+    /**
+     * 截断到至多 {@code max} 个 char；若切点落在代理对（emoji / 增补平面字符）中间，
+     * 往前退一个 char，避免产生孤立代理（落库/编码后变成乱码）。
+     */
     private static String cut(String value, int max) {
         if (value == null) {
             return null;
         }
-        return value.length() <= max ? value : value.substring(0, max);
+        int end = Math.max(0, max);
+        if (value.length() <= end) {
+            return value;
+        }
+        if (end > 0 && Character.isHighSurrogate(value.charAt(end - 1))
+                && Character.isLowSurrogate(value.charAt(end))) {
+            end--;
+        }
+        return value.substring(0, end);
     }
 }
