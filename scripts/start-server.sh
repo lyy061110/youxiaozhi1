@@ -4,10 +4,11 @@
 #   ./scripts/start-server.sh            # 前台启动，Ctrl+C 停止
 #   ./scripts/start-server.sh --daemon   # 后台启动，日志写入 logs/server.log
 #
-# 注意：临时硬编码仓库路径，后续需要改为相对脚本路径或参数化。
+# 仓库根目录默认按脚本位置推导（scripts/..），也可用环境变量 PROJECT_DIR 覆盖。
 set -euo pipefail
 
-PROJECT_DIR="/home/PS/PS_git/youxiaozhi1"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="${PROJECT_DIR:-$(cd "$SCRIPT_DIR/.." && pwd)}"
 JAR_PATH="$PROJECT_DIR/target/youxiaozhi-0.1.0-SNAPSHOT.jar"
 ENV_FILE="$PROJECT_DIR/.env"
 LOG_DIR="$PROJECT_DIR/logs"

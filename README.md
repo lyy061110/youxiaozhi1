@@ -93,7 +93,7 @@ youxiaozhi1/
 ### 1. 准备环境变量与模型目录
 
 ```bash
-cd /home/PS/PS_git/youxiaozhi1
+cd youxiaozhi1   # 仓库根目录（按实际克隆位置替换）
 ls -l .env        # 不存在则复制 .env.example 填 DB_USER / DB_PASSWORD / DEEPSEEK_API_KEY
 chmod 600 .env
 ls data/models/qwen3-embedding-0.6b/   # 确认模型文件存在（本地为指向原型仓库的符号链接，已被 git 忽略）
